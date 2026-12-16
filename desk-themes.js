@@ -18,6 +18,121 @@
   const water = new Set(['coast', 'shoal', 'deep']);
   let w, h, theme, kind, gridColor, deskColor, base, glints, frame, previous;
   const grainTiles = new Map();
+  let stream;
+
+  // Sample the completed desk as one texture. DOM windows sit above this canvas.
+  function createStream() {
+    const layer = document.createElement('canvas');
+    layer.setAttribute('aria-hidden', 'true');
+    layer.style.cssText = 'position:absolute;top:0;pointer-events:none';
+    const gl = layer.getContext('webgl', { alpha:true, antialias:false, depth:false, stencil:false });
+    if (!gl) return createFilteredStream();
+    const program = gl.createProgram();
+    const sources = [
+      [gl.VERTEX_SHADER, 'attribute vec2 point; void main(){gl_Position=vec4(point,0.,1.);}'],
+      [gl.FRAGMENT_SHADER, `
+        precision highp float;
+        uniform sampler2D stone;
+        uniform vec2 size;
+        uniform float left, time, halfWidth;
+        void main() {
+          vec2 p = vec2(left + gl_FragCoord.x, size.y - gl_FragCoord.y);
+          float y = p.y / size.y;
+          float center = size.x * (.76 - .21*y + .024*sin(7.*y-.8));
+          float width = halfWidth * (1. + .14*sin(y*12.+.5) + .06*sin(y*31.));
+          float across = (p.x-center)/width;
+          float mask = 1. - smoothstep(.82, 1., abs(across));
+          if (mask <= 0.) discard;
+          float wave = sin(p.y*.072-time*2.6 + 2.3*across + .65*sin(p.y*.025-time*.82));
+          float ripple = sin(p.y*.127-time*4.1 - 1.6*across);
+          vec2 offset = vec2(across * (5.2 + 1.6*wave) + 1.2*ripple, 2.5*wave + 1.2*ripple);
+          vec3 rock = texture2D(stone, (p + mask*offset)/size).rgb;
+          float glint = pow(max(0., .7*wave + .3*ripple), 4.);
+          float bank = exp(-55.*(across+.74)*(across+.74));
+          vec3 light = vec3(.82,.94,.91)*(.047*glint + .033*bank);
+          gl_FragColor = vec4(mix(rock, rock*.955 + light, mask), 1.);
+        }`]
+    ];
+    for (const [type, source] of sources) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source); gl.compileShader(shader);
+      gl.attachShader(program, shader); gl.deleteShader(shader);
+    }
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      gl.deleteProgram(program);
+      return createFilteredStream();
+    }
+    gl.useProgram(program);
+    const triangle = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, triangle);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+    const point = gl.getAttribLocation(program, 'point');
+    gl.enableVertexAttribArray(point); gl.vertexAttribPointer(point,2,gl.FLOAT,false,0,0);
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    for (const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
+    for (const filter of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D,filter,gl.LINEAR);
+    const uniforms = Object.fromEntries(['size','left','halfWidth','time'].map(key=>[key,gl.getUniformLocation(program,key)]));
+    surface.after(layer);
+    layer.addEventListener('webglcontextlost', event => {
+      event.preventDefault();
+      layer.remove();
+      stream = createFilteredStream();
+      rebuild();
+    });
+    return {
+      layer,
+      prepare() {
+        const halfWidth = Math.max(9,Math.min(26,w*.024));
+        const left = Math.max(0,Math.floor(w*.52-halfWidth*1.25));
+        layer.width = Math.min(w,Math.ceil(w*.79+halfWidth*1.25)) - left;
+        layer.height = h; layer.style.left = left+'px';
+        gl.viewport(0,0,layer.width,h);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,surface);
+        gl.uniform2f(uniforms.size,w,h); gl.uniform1f(uniforms.left,left); gl.uniform1f(uniforms.halfWidth,halfWidth);
+      },
+      paint(time) {
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.uniform1f(uniforms.time,time); gl.drawArrays(gl.TRIANGLES,0,3);
+      }
+    };
+  }
+
+  // Native SVG displacement handles browsers without a WebGL context.
+  function createFilteredStream() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const layer = document.createElementNS(ns,'svg');
+    layer.setAttribute('aria-hidden','true');
+    layer.style.cssText = 'position:absolute;inset:0;pointer-events:none';
+    layer.innerHTML = `<defs><clipPath id="stream-bank"><path/></clipPath>
+      <filter id="stream-glass" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+        <feTurbulence x="0" y="0" width="128" height="128" type="fractalNoise" baseFrequency=".021 .042" numOctaves="2" stitchTiles="stitch"/>
+        <feTile/><feOffset result="movingWater"/><feDisplacementMap in="SourceGraphic" in2="movingWater" scale="14" xChannelSelector="R" yChannelSelector="G"/>
+      </filter></defs><g clip-path="url(#stream-bank)"><image filter="url(#stream-glass)"/></g>`;
+    const filter = layer.querySelector('filter');
+    const offset = layer.querySelector('feOffset');
+    surface.after(layer);
+    return {
+      layer,
+      prepare() {
+        layer.setAttribute('width',w); layer.setAttribute('height',h);
+        const halfWidth = Math.max(9,Math.min(26,w*.024));
+        const left=[], right=[];
+        for (let row=0;row<h+8;row+=8) {
+          const y=row/h, center=w*(.76-.21*y+.024*Math.sin(7*y-.8));
+          const radius=halfWidth*(1+.14*Math.sin(y*12+.5)+.06*Math.sin(y*31));
+          left.push([center-radius,row]); right.push([center+radius,row]);
+        }
+        layer.querySelector('path').setAttribute('d','M'+left.concat(right.reverse()).join(' L')+' Z');
+        filter.setAttribute('x',0); filter.setAttribute('y',-128);
+        filter.setAttribute('width',w); filter.setAttribute('height',h+256);
+        const image=layer.querySelector('image');
+        image.setAttribute('width',w); image.setAttribute('height',h); image.setAttribute('href',surface.toDataURL());
+      },
+      paint(time) { offset.setAttribute('dy',(time*30)%128); }
+    };
+  }
 
   function canvas(width, height) {
     const c = document.createElement('canvas');
@@ -186,7 +301,11 @@
     grid(time, kind === 'bend' ? windowBounds() : []);
   }
   function animate(now) {
-    if(now-previous>=40) { draw(now); previous=now; }
+    if(now-previous>=40) {
+      if(kind==='schist') stream.paint(now/1000);
+      else draw(now);
+      previous=now;
+    }
     frame=requestAnimationFrame(animate);
   }
   function rebuild() {
@@ -200,7 +319,13 @@
     surface.width=w;surface.height=h;
     makeBase();
     previous=performance.now();draw(previous);
-    if(water.has(kind) && !reduced.matches && !document.hidden) frame=requestAnimationFrame(animate);
+    if(kind==='schist') {
+      stream ??= createStream();
+      stream.layer.style.display='block';
+      stream.prepare();
+      stream.paint(reduced.matches?0:previous/1000);
+    } else if(stream) stream.layer.style.display='none';
+    if((water.has(kind) || kind==='schist') && !reduced.matches && !document.hidden) frame=requestAnimationFrame(animate);
   }
   new ResizeObserver(rebuild).observe(desk);
   new MutationObserver(rebuild).observe(body,{attributes:true,attributeFilter:['data-theme']});
