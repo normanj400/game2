@@ -19,6 +19,7 @@
   let w, h, theme, kind, gridColor, deskColor, base, glints, frame, previous;
   const grainTiles = new Map();
   let stream;
+  function streamHalfWidth() { return Math.max(19, Math.min(54, w*.05)); }
 
   // Sample the completed desk as one texture. DOM windows sit above this canvas.
   function createStream() {
@@ -45,11 +46,17 @@
           if (mask <= 0.) discard;
           float wave = sin(p.y*.072-time*2.6 + 2.3*across + .65*sin(p.y*.025-time*.82));
           float ripple = sin(p.y*.127-time*4.1 - 1.6*across);
-          vec2 offset = vec2(across * (5.2 + 1.6*wave) + 1.2*ripple, 2.5*wave + 1.2*ripple);
+          float downstream = p.y - time*32.;
+          float kink = abs(fract(across*1.35 + .18*sin(downstream*.034))-.5);
+          float phase = downstream*.17 + 2.7*kink + .48*sin(across*11.+downstream*.023)
+                      + .65*sin(downstream*.047);
+          float crest = pow(.5+.5*cos(phase), 10.);
+          vec2 offset = vec2(across * (5.2 + 1.6*wave) + 1.2*ripple,
+                             2.5*wave + 1.2*ripple + 6.*crest);
           vec3 rock = texture2D(stone, (p + mask*offset)/size).rgb;
           float glint = pow(max(0., .7*wave + .3*ripple), 4.);
           float bank = exp(-55.*(across+.74)*(across+.74));
-          vec3 light = vec3(.82,.94,.91)*(.047*glint + .033*bank);
+          vec3 light = vec3(.82,.94,.91)*(.047*glint + .033*bank + .083*crest);
           gl_FragColor = vec4(mix(rock, rock*.955 + light, mask), 1.);
         }`]
     ];
@@ -84,7 +91,7 @@
     return {
       layer,
       prepare() {
-        const halfWidth = Math.max(9,Math.min(26,w*.024));
+        const halfWidth = streamHalfWidth();
         const left = Math.max(0,Math.floor(w*.52-halfWidth*1.25));
         layer.width = Math.min(w,Math.ceil(w*.79+halfWidth*1.25)) - left;
         layer.height = h; layer.style.left = left+'px';
@@ -107,8 +114,8 @@
     layer.style.cssText = 'position:absolute;inset:0;pointer-events:none';
     layer.innerHTML = `<defs><clipPath id="stream-bank"><path/></clipPath>
       <filter id="stream-glass" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
-        <feTurbulence x="0" y="0" width="128" height="128" type="fractalNoise" baseFrequency=".021 .042" numOctaves="2" stitchTiles="stitch"/>
-        <feTile/><feOffset result="movingWater"/><feDisplacementMap in="SourceGraphic" in2="movingWater" scale="14" xChannelSelector="R" yChannelSelector="G"/>
+        <feTurbulence x="0" y="0" width="128" height="128" type="turbulence" baseFrequency=".016 .077" numOctaves="2" stitchTiles="stitch"/>
+        <feTile/><feOffset result="movingWater"/><feDisplacementMap in="SourceGraphic" in2="movingWater" scale="19" xChannelSelector="R" yChannelSelector="G"/>
       </filter></defs><g clip-path="url(#stream-bank)"><image filter="url(#stream-glass)"/></g>`;
     const filter = layer.querySelector('filter');
     const offset = layer.querySelector('feOffset');
@@ -117,7 +124,7 @@
       layer,
       prepare() {
         layer.setAttribute('width',w); layer.setAttribute('height',h);
-        const halfWidth = Math.max(9,Math.min(26,w*.024));
+        const halfWidth = streamHalfWidth();
         const left=[], right=[];
         for (let row=0;row<h+8;row+=8) {
           const y=row/h, center=w*(.76-.21*y+.024*Math.sin(7*y-.8));
