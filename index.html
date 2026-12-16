@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desk</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px system-ui, sans-serif; color: #263925; background: #efe0bf; }
+  button, textarea, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  #desk { position: fixed; inset: 9px; overflow: hidden; border: 1px solid #9c542a;
+    box-shadow: inset 2px 2px #0e1a32;
+    background: linear-gradient(#a9bde31d 1px, transparent 1px), linear-gradient(90deg, #a9bde31d 1px, transparent 1px), #1b2a49;
+    background-size: 16px 16px; background-position: 4px 4px; }
+  nav { position: absolute; top: 13px; left: 13px; display: flex; gap: 9px; z-index: 1; }
+  .launch { width: 29px; height: 29px; display: grid; place-items: center; padding: 0; border: 1px solid #82431f;
+    border-radius: 6px; color: #3d3021; background: #efc26d; box-shadow: 1px 2px 3px #080f2480; font-size: 14px; }
+  .launch:nth-child(2) { background: #9bc875; }
+  .launch:nth-child(3) { background: #e89968; }
+  .launch[aria-expanded=true] { outline: 2px solid #fff0c3; outline-offset: 2px; }
+  .screen-icon { width: 14px; height: 10px; border: 1px solid; position: relative; }
+  .screen-icon::after { content: ''; position: absolute; left: 3px; right: 3px; bottom: -4px; border-bottom: 1px solid; }
+  .pdf-icon { font: 700 8px system-ui; }
+  .window { position: absolute; left: 16px; top: 56px; display: flex; flex-direction: column;
+    width: min(390px, calc(100% - 32px)); height: min(385px, calc(100% - 68px)); min-width: min(210px, 100%); min-height: 145px;
+    max-width: 100%; max-height: 100%; resize: both; overflow: hidden; border: solid #683415; border-width: 1px 4px 4px 1px; border-right-color: #552809; border-bottom-color: #482208;
+    background: #8fb965; box-shadow: 2px 4px 8px #080f2475; }
+  .window[hidden], [hidden] { display: none !important; }
+  .titlebar { display: flex; align-items: center; justify-content: space-between; flex: 0 0 28px; padding: 0 5px 0 9px;
+    color: #fff4d9; background: #89471f; border-bottom: 1px solid #633011; cursor: move; touch-action: none; user-select: none; }
+  .close { width: 24px; height: 22px; background: transparent; border: 0; font-size: 17px; }
+  .close:hover { background: #a75d2b; }
+  .tools { display: flex; align-items: center; gap: 5px; padding: 5px 8px; border-bottom: 1px solid #5c843a; }
+  .tools button { background: #f7edcf; border: 1px solid #658344; min-width: 26px; min-height: 23px; }
+  .tools button[aria-pressed=true] { background: #b7d987; }
+  .page { position: relative; flex: 1; min-height: 0; margin: 7px 9px 10px; border: 1px solid #beaa83;
+    border-left: 4px double #a88a60; background: repeating-linear-gradient(#fff5db 0 21px, #e6d7b1 21px 22px); }
+  .page textarea, .page canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .page textarea { resize: none; background: transparent; border: 0; padding: 0 8px; line-height: 22px; outline-offset: -2px; }
+  .page canvas { pointer-events: none; touch-action: none; }
+  .page[data-mode=draw] canvas { pointer-events: auto; cursor: crosshair; }
+  .page[data-mode=draw] textarea { pointer-events: none; }
+  iframe, .pdf-preview { width: 100%; flex: 1; min-height: 0; border: 0; background: #fff5db; }
+  .pdf-preview { display: flex; flex-direction: column; }
+  .empty { margin: auto; color: #615039; padding: 8px; }
+  .pdf-tools { flex-wrap: wrap; }
+  .pdf-tools input { max-width: 100%; }
+  body { --desk: #4a9da1; --grid: #ddfff32e; --desk-edge: #71391f; --desk-inset: #2a777b;
+    --face: #28713c; --rim: #e9bc86; --side: #49200d; --under: #331608; --title: #713716;
+    --paper: #fff5db; --paper-line: #e6d7b1; --gold: #efc26d; --green: #9bc875; --coral: #e89968; }
+  #desk { border-color: var(--desk-edge); box-shadow: inset 2px 2px var(--desk-inset);
+    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-color: var(--desk); }
+  .launch { border-color: var(--desk-edge); background: var(--gold); }
+  .launch:nth-child(2), .launch:nth-child(4) { background: var(--green); }
+  .launch:nth-child(3), .launch:nth-child(5) { background: var(--coral); }
+  .window { border: 0; border-radius: 6px; padding: 1px 5px 5px 1px;
+    background: linear-gradient(180deg, var(--side), var(--under)); }
+  .window-body { display: flex; flex-direction: column; flex: 1; min-height: 0; background: var(--face); overflow: auto; border-radius: 4px; }
+  .titlebar { background: var(--title); }
+  .page { background: repeating-linear-gradient(var(--paper) 0 21px, var(--paper-line) 21px 22px); }
+  .tools button, iframe, .pdf-preview { background: var(--paper); }
+  .tools button[aria-pressed=true] { background: var(--green); }
+  #pencils { width: min(245px, calc(100% - 32px)); height: 145px; }
+  #palette { width: min(310px, calc(100% - 32px)); height: min(330px, calc(100% - 40px)); }
+  .palette-content { padding: 9px; }
+  .palette-content label { display: flex; align-items: center; gap: 8px; }
+  #swatches { list-style: none; margin: 9px 0 0; padding: 0; }
+  #swatches li { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 7px; padding: 3px 0; }
+  .swatch { width: 20px; height: 15px; border: 1px solid #35281a; border-radius: 2px; }
+  .pencil-tools { flex-wrap: wrap; }
+  nav { position: fixed; top: 1px; left: 23px; gap: 6px; z-index: 1000; }
+  .launch { height: 31px; border-radius: 0 0 5px 5px; border-top: 0;
+    box-shadow: 2px 3px 0 var(--side), 3px 6px 5px #0d252e65; }
+  .launch[aria-expanded=true] { outline-offset: -3px; }
+  .axes { position: absolute; left: 9px; bottom: 9px; pointer-events: none; }
+</style>
+<link rel="stylesheet" href="desk-themes.css">
+</head>
+<body>
+<main id="desk" aria-label="Desk workspace">
+  <canvas id="desk-texture" aria-hidden="true"></canvas>
+  <nav aria-label="Apps">
+    <button class="launch" data-open="notepad" aria-label="Notepad" title="Notepad" aria-controls="notepad" aria-expanded="false">▤</button>
+    <button class="launch" data-open="screen" aria-label="Screen" title="Screen" aria-controls="screen" aria-expanded="false"><span class="screen-icon" aria-hidden="true"></span></button>
+    <button class="launch" data-open="pdf" aria-label="PDF viewer" title="PDF viewer" aria-controls="pdf" aria-expanded="false"><span class="pdf-icon">PDF</span></button>
+    <button class="launch" data-open="pencils" aria-label="Pencils" title="Pencils" aria-controls="pencils" aria-expanded="false">✎</button>
+    <button class="launch" data-open="palette" aria-label="Color palette" title="Color palette" aria-controls="palette" aria-expanded="false">▦</button>
+    <button class="launch" data-open="blocks" aria-label="Blocks" title="Blocks" aria-controls="blocks" aria-expanded="false">▪</button>
+    <button class="launch" data-open="rules" aria-label="Rules" title="Rules" aria-controls="rules" aria-expanded="false"><span class="rules-icon">≡</span><span class="compass-icon" aria-hidden="true"></span></button>
+  </nav>
+  <svg class="axes" width="34" height="34" viewBox="0 0 34 34" aria-label="X points right, Y points up, and Z points out of the screen" role="img">
+    <path d="M7.5 27.5H23.5 M7.5 27.5V12.5 M20.5 24.5L23.5 27.5L20.5 30.5 M4.5 15.5L7.5 12.5L10.5 15.5 M26.5 23.5L32.5 31.5 M32.5 23.5L26.5 31.5 M4.5 2.5L7.5 6.5L10.5 2.5 M7.5 6.5V10.5 M13.5 15.5H19.5L13.5 21.5H19.5" fill="none" stroke="white" stroke-width="1" stroke-linejoin="round"/>
+  </svg>
+  <section class="window" id="notepad" aria-labelledby="notes-title" hidden>
+    <div class="window-body"><header class="titlebar"><strong id="notes-title">Notepad</strong><button class="close" aria-label="Close Notepad">×</button></header>
+    <div class="page" data-mode="type">
+      <textarea aria-label="Notes" spellcheck="false"></textarea>
+      <canvas aria-label="Drawing area"></canvas>
+    </div>
+    </div>
+  </section>
+  <section class="window" id="screen" aria-labelledby="screen-title" hidden>
+    <div class="window-body"><header class="titlebar"><strong id="screen-title">Screen</strong><button class="close" aria-label="Close Screen">×</button></header>
+    <div class="sand-display"><canvas id="sand-grid" aria-label="Falling sand grid"></canvas></div></div>
+  </section>
+  <section class="window sand-tool" id="blocks" aria-labelledby="blocks-title" hidden>
+    <div class="window-body"><header class="titlebar"><strong id="blocks-title">Blocks</strong><button class="close" aria-label="Close Blocks">×</button></header>
+    <div class="tools sand-controls"><button data-brush="1" aria-pressed="true">Sand</button><button data-brush="2" aria-pressed="false">Wall</button><button data-brush="0" aria-pressed="false">Erase</button></div>
+    <div class="tools sand-controls"><button data-brush="3" aria-pressed="false">Sand source</button><button data-brush="4" aria-pressed="false">Erase item</button></div>
+    <div class="tools sand-controls"><button id="sand-run">Run</button><button id="sand-step">Step</button><button id="sand-clear">Clear</button></div></div>
+  </section>
+  <section class="window sand-tool" id="rules" aria-labelledby="rules-title" hidden>
+    <div class="window-body"><header class="titlebar"><strong id="rules-title">Rules</strong><button class="close" aria-label="Close Rules">×</button></header>
+    <div class="rules-content"><label>Type <select id="rule-block"><optgroup label="Blocks"><option value="1">Sand</option><option value="2">Wall</option></optgroup><optgroup label="Items"><option value="3">Sand source</option></optgroup></select></label>
+    <textarea id="sand-rule" aria-label="Block rule" spellcheck="false"></textarea>
+    <button id="rule-apply">Apply rule</button><span id="rule-status" role="status"></span>
+    <p>Use TRY MOVE x y for blocks or TRY EMIT x y for the source. Offsets run from -1 to 1. Positive y points down.</p></div></div>
+  </section>
+  <section class="window" id="pdf" aria-labelledby="pdf-title" hidden>
+    <div class="window-body"><header class="titlebar"><strong id="pdf-title">PDF viewer</strong><button class="close" aria-label="Close PDF viewer">×</button></header>
+    <div class="tools pdf-tools"><label>Open PDF <input id="pdf-file" type="file" accept="application/pdf,.pdf"></label><a id="pdf-link" target="_blank" rel="noopener" hidden>Open separately</a></div>
+    <div class="pdf-preview"><p class="empty" id="pdf-status" role="status">Choose a PDF to view it here.</p><iframe id="pdf-frame" title="Selected PDF" hidden></iframe></div>
+    </div>
+  </section>
+  <section class="window" id="pencils" aria-labelledby="pencils-title" hidden>
+    <div class="window-body"><header class="titlebar"><strong id="pencils-title">Pencils</strong><button class="close" aria-label="Close Pencils">×</button></header>
+    <div class="tools pencil-tools" aria-label="Notepad tools">
+      <button data-mode="type" aria-pressed="true">Type</button>
+      <button data-mode="draw" data-ink="#2b3137" aria-label="Graphite pencil" title="Graphite pencil" aria-pressed="false">✎</button>
+      <button data-mode="draw" data-ink="#a14327" aria-label="Rust pencil" title="Rust pencil" aria-pressed="false" style="color:#a14327">✎</button>
+      <button id="undo" disabled>Undo drawing</button>
+    </div></div>
+  </section>
+  <section class="window" id="palette" aria-labelledby="palette-title" hidden>
+    <div class="window-body"><header class="titlebar"><strong id="palette-title">Color palette</strong><button class="close" aria-label="Close Color palette">×</button></header>
+    <div class="palette-content"><label>Theme <select id="theme">
+      <optgroup label="Atmosphere">
+        <option value="beach" selected>Bahamas Coast</option>
+        <option value="underwater">Shallows</option>
+        <option value="deep-water">Fully Underwater</option>
+        <option value="drafting">Drafting Tools</option>
+        <option value="concrete">Concrete</option>
+        <option value="mineral">Mineral Stone</option>
+      </optgroup>
+      <optgroup label="Full interpretation">
+        <option value="marble">Marble</option>
+      </optgroup>
+      <option value="void">Bending Grid</option>
+    </select></label>
+    <ul id="swatches" aria-label="Theme colors"></ul></div></div>
+  </section>
+</main>
+<script>
+  const desk = document.querySelector('#desk');
+  const clamp = (value, low, high) => Math.min(Math.max(value, low), Math.max(low, high));
+  let topLayer = 1;
+
+  function position(panel, x, y) {
+    panel.style.left = clamp(x, 0, desk.clientWidth - panel.offsetWidth) + 'px';
+    panel.style.top = clamp(y, 0, desk.clientHeight - panel.offsetHeight) + 'px';
+  }
+
+  document.querySelectorAll('[data-open]').forEach((button, index) => {
+    const panel = document.getElementById(button.dataset.open);
+    const header = panel.querySelector('.titlebar');
+    const raise = () => { panel.style.zIndex = ++topLayer; };
+    let opened = false;
+    button.onclick = () => {
+      panel.hidden = false;
+      button.setAttribute('aria-expanded', 'true');
+      if (!opened) {
+        const tool = ['pencils', 'blocks', 'rules'].includes(panel.id);
+        const x = tool && desk.clientWidth >= 760 ? 445 : 16 + index * 25;
+        const y = { pencils: 56, blocks: 56, rules: 213 }[panel.id] ?? 56 + index * 22;
+        position(panel, x, y);
+        opened = true;
+      }
+      raise();
+      panel.querySelector('.close').focus();
+    };
+    panel.querySelector('.close').onclick = () => {
+      panel.hidden = true;
+      button.setAttribute('aria-expanded', 'false');
+      button.focus();
+    };
+    panel.addEventListener('pointerdown', raise);
+    panel.addEventListener('focusin', raise);
+    let drag;
+    header.onpointerdown = event => {
+      if (event.button !== 0 || event.target.closest('button')) return;
+      drag = { id: event.pointerId, x: event.clientX - panel.offsetLeft, y: event.clientY - panel.offsetTop };
+      header.setPointerCapture(event.pointerId);
+    };
+    header.onpointermove = event => {
+      if (drag?.id === event.pointerId) position(panel, event.clientX - drag.x, event.clientY - drag.y);
+    };
+    header.onlostpointercapture = () => { drag = null; };
+    new ResizeObserver(() => {
+      if (!panel.hidden) position(panel, panel.offsetLeft, panel.offsetTop);
+    }).observe(panel);
+  });
+
+  const page = document.querySelector('.page');
+  const canvas = page.querySelector('canvas');
+  const notes = page.querySelector('textarea');
+  const pen = canvas.getContext('2d');
+  const undo = document.querySelector('#undo');
+  const strokes = [];
+  let ink = '#2b3137';
+  let activeStroke;
+
+  function draw() {
+    const { width, height } = canvas;
+    pen.clearRect(0, 0, width, height);
+    pen.lineWidth = 2 * (devicePixelRatio || 1);
+    pen.lineCap = pen.lineJoin = 'round';
+    for (const stroke of strokes) {
+      pen.strokeStyle = pen.fillStyle = stroke.ink;
+      const [first, ...rest] = stroke.points;
+      pen.beginPath();
+      if (rest.length === 0) {
+        pen.arc(first.x * width, first.y * height, pen.lineWidth / 2, 0, Math.PI * 2);
+        pen.fill();
+        continue;
+      }
+      pen.moveTo(first.x * width, first.y * height);
+      for (const point of rest) pen.lineTo(point.x * width, point.y * height);
+      pen.stroke();
+    }
+  }
+
+  new ResizeObserver(() => {
+    const scale = devicePixelRatio || 1;
+    canvas.width = Math.round(canvas.clientWidth * scale);
+    canvas.height = Math.round(canvas.clientHeight * scale);
+    draw();
+  }).observe(page);
+
+  document.querySelectorAll('button[data-mode]').forEach(button => {
+    button.onclick = () => {
+      if (document.querySelector('#notepad').hidden) {
+        document.querySelector('[data-open=notepad]').click();
+        button.focus();
+      }
+      page.dataset.mode = button.dataset.mode;
+      if (button.dataset.ink) ink = button.dataset.ink;
+      for (const tool of document.querySelectorAll('button[data-mode]')) tool.setAttribute('aria-pressed', String(tool === button));
+      notes.readOnly = page.dataset.mode === 'draw';
+      if (!notes.readOnly) notes.focus();
+    };
+  });
+  function addPoint(event) {
+    const bounds = canvas.getBoundingClientRect();
+    activeStroke.points.push({ x: clamp((event.clientX - bounds.left) / bounds.width, 0, 1), y: clamp((event.clientY - bounds.top) / bounds.height, 0, 1) });
+    draw();
+  }
+  canvas.onpointerdown = event => {
+    if (event.button !== 0 || activeStroke) return;
+    const points = [];
+    canvas.setPointerCapture(event.pointerId);
+    activeStroke = { id: event.pointerId, points, ink };
+    strokes.push(activeStroke);
+    undo.disabled = false;
+    addPoint(event);
+  };
+  canvas.onpointermove = event => { if (activeStroke?.id === event.pointerId) addPoint(event); };
+  canvas.onlostpointercapture = event => { if (activeStroke?.id === event.pointerId) activeStroke = null; };
+  undo.onclick = () => {
+    strokes.pop();
+    undo.disabled = strokes.length === 0;
+    draw();
+  };
+
+  const theme = document.querySelector('#theme');
+  const swatches = document.querySelector('#swatches');
+  function applyTheme() {
+    document.body.dataset.theme = theme.value;
+    const styles = getComputedStyle(document.body);
+    swatches.replaceChildren();
+    for (const [label, token] of [['Desk', 'desk'], ['Window', 'face'], ['Title bar', 'title'], ['Side', 'side'], ['Paper', 'paper'], ['Gold', 'gold'], ['Green', 'green'], ['Coral', 'coral']]) {
+      const color = styles.getPropertyValue('--' + token).trim();
+      const row = document.createElement('li');
+      const sample = document.createElement('span');
+      sample.className = 'swatch';
+      sample.style.background = color;
+      const hex = document.createElement('code');
+      hex.textContent = color;
+      row.append(sample, label, hex);
+      swatches.append(row);
+    }
+  }
+  theme.onchange = applyTheme;
+  applyTheme();
+
+  const pdfFrame = document.querySelector('#pdf-frame');
+  const pdfLink = document.querySelector('#pdf-link');
+  const pdfStatus = document.querySelector('#pdf-status');
+  let pdfUrl;
+  document.querySelector('#pdf-file').onchange = event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') {
+      pdfStatus.hidden = false;
+      pdfStatus.textContent = 'Choose a PDF file.';
+      return;
+    }
+    if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+    pdfUrl = URL.createObjectURL(file.slice(0, file.size, 'application/pdf'));
+    pdfFrame.src = pdfUrl;
+    pdfLink.href = pdfUrl;
+    pdfFrame.hidden = pdfLink.hidden = false;
+    pdfStatus.hidden = true;
+  };
+</script>
+<script src="desk-themes.js"></script>
+<script src="desk-sand.js"></script>
+</body>
+</html>

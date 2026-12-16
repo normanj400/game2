@@ -1,0 +1,67 @@
+.axes { z-index: 1; }
+.sand-display { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; background: #000; }
+#sand-grid { width: 100%; height: 100%; min-width: 0; min-height: 0; image-rendering: pixelated; touch-action: none; cursor: crosshair; }
+#screen .window-body { overflow: hidden; }
+#blocks { width: min(260px, 100%); height: 150px; }
+#rules { width: min(310px, 100%); height: 285px; }
+.sand-controls { flex-wrap: wrap; }
+.rules-content { padding: 9px; }
+.rules-content textarea { display: block; width: 100%; height: 100px; margin: 7px 0; background: var(--paper); color: #252720; font: 12px/1.5 monospace; resize: vertical; }
+.rules-content p { font-size: 12px; }
+.rules-content button, .rules-content select { color: #252720; background: var(--paper); }
+#rule-status { margin-left: 5px; }
+body[data-theme=beach] { --desk:#68aeb0; --grid:#fff4d92e; --desk-edge:#92704c; --desk-inset:#46776e; --face:#f0d28c; --title:#885029; --side:#553016; --under:#382114; --paper:#fff3d4; --paper-line:#e7d3ae; --gold:#ffda7f; --green:#a9ca78; --coral:#f4a380; }
+body[data-theme=underwater] { --desk:#448f98; --grid:#d7feef38; --desk-edge:#31717b; --desk-inset:#16505d; --face:#b4ddd6; --title:#195f6d; --side:#184257; --under:#112b3c; --paper:#e5f5ec; --paper-line:#cee6df; --gold:#f3dfa5; --green:#a7ddd0; --coral:#aacadb; }
+body[data-theme=deep-water] { --desk:#17476a; --grid:#a0dcfa31; --desk-edge:#315b78; --desk-inset:#142c49; --face:#b0cbd7; --title:#234462; --side:#162b44; --under:#101c34; --paper:#e4f1f6; --paper-line:#cddfe9; --gold:#b2c9e2; --green:#8dc3c9; --coral:#a3afd2; }
+body[data-theme=drafting] { --desk:#3c332e; --grid:#d7c7b521; --desk-edge:#2b231d; --desk-inset:#191412; --face:#a9afb3; --title:#393f45; --side:#272b2f; --under:#171a1c; --paper:#eff1ef; --paper-line:#d9dedf; --gold:#d1d3d4; --green:#bac2c5; --coral:#c8ccd0; }
+body[data-theme=concrete] { --desk:#929593; --grid:#f3f5f220; --desk-edge:#666868; --desk-inset:#535454; --face:#cecac2; --title:#4c504f; --side:#434645; --under:#303332; --paper:#f3efe7; --paper-line:#dcd9d2; --gold:#d8cfb5; --green:#c7cebf; --coral:#d7c3b9; }
+body[data-theme=marble] { --desk:#e1e0d9; --grid:#5f77751d; --desk-edge:#949991; --desk-inset:#777b78; --face:#e6e7db; --title:#465554; --side:#45504d; --under:#313c3a; --paper:#faf9ef; --paper-line:#e3e4dc; --gold:#e9dabb; --green:#c9dbce; --coral:#e0c9c3; }
+body[data-theme=mineral] { --desk:#505b56; --grid:#c4d0b521; --desk-edge:#434641; --desk-inset:#252a26; --face:#c3c8a4; --title:#3e4b36; --side:#283522; --under:#1c291e; --paper:#f0efd9; --paper-line:#d6d9b6; --gold:#dec587; --green:#abb990; --coral:#c7aa9b; }
+body[data-theme=void] { --desk:#101a28; --grid:#98afc433; --desk-edge:#192333; --desk-inset:#080e17; --face:#a4b3bc; --title:#334155; --side:#485f73; --under:#29394c; --paper:#e7edf0; --paper-line:#cbd7df; --gold:#f0d397; --green:#b6d9ce; --coral:#e8afb2; }
+body[data-theme=drafting] .launch { border-radius: 0; }
+body[data-theme=drafting] :is(.titlebar,.launch) {
+  background-image: linear-gradient(113deg,#ffffff1f,transparent 28%,#0002 70%,#fff1), repeating-linear-gradient(0deg,transparent 0 1px,#1111 1px 2px);
+}
+.compass-icon { display: none; }
+body[data-theme=drafting] .rules-icon { display: none; }
+body[data-theme=drafting] .compass-icon { display: block; position: relative; width: 5px; height: 5px; margin-top: -11px; border: 1px solid; border-radius: 50%; }
+.compass-icon::before, .compass-icon::after { content: ''; position: absolute; top: 3px; left: 1px; width: 1px; height: 11px; background: currentColor; transform-origin: top; transform: rotate(24deg); }
+.compass-icon::after { transform: rotate(-24deg); }
+
+#desk-texture { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#desk::after { content: ''; position: absolute; inset: 0; border-top: 2px solid var(--desk-inset); border-left: 2px solid var(--desk-inset); pointer-events: none; }
+.palette-content label { display: grid; grid-template-columns: 7em minmax(0,1fr); margin-bottom: 5px; }
+.palette-content select { width: 100%; }
+#palette { height: min(350px, calc(100% - 40px)); }
+
+/* The functional face stays parallel to the desk. Its back corners all share one offset. */
+body { --dx: 2px; --dy: 1px; --corner: 0px; }
+body[data-water] { --corner: 4px; }
+.window {
+  isolation: isolate; background: transparent; border-radius: var(--corner);
+  padding: 0 var(--dx) var(--dy) 0;
+  box-shadow: none; filter: drop-shadow(4px 7px 5px #10182055);
+}
+.window::before {
+  content: ''; position: absolute; inset: var(--dy) 0 0 var(--dx); z-index: -1; pointer-events: none;
+  border-radius: var(--corner);
+  background: conic-gradient(at calc(100% - var(--corner)) calc(100% - var(--corner)), var(--side) 90deg, var(--under) 180deg 270deg, var(--side));
+  box-shadow: -1px -.5px 0 var(--side);
+}
+.window-body {
+  border: 1px solid color-mix(in srgb, var(--title) 65%, var(--paper));
+  border-radius: var(--corner);
+}
+body[data-theme="void"] nav { top: 12px; }
+body[data-theme="void"] .launch { border: 1px solid var(--desk-edge); border-radius: 6px; box-shadow: 3px 5px 7px #020711a0; }
+
+body[data-water] .window { filter: drop-shadow(8px 14px 10px #0b283770); }
+@media (prefers-reduced-motion: no-preference) {
+  body[data-water] .window {
+    animation: water-shadow 7s ease-in-out infinite alternate;
+  }
+  @keyframes water-shadow {
+    from { filter: drop-shadow(8px 14px 10px #0b283770); }
+    to { filter: drop-shadow(14px 17px 14px #0b283769); }
+  }
+}
